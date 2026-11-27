@@ -1,12 +1,11 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.exc import OperationalError
-
 from app.database import get_db, wait_for_db
 from app.main import app
 from app.models import HealthCheck
+from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 
 @pytest.fixture

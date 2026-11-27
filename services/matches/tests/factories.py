@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.common import to_db_time
 from app.models import Player, Room, RoomPlayer, RoomProblem
@@ -26,7 +26,7 @@ def add_room(db, host, code="ROOM01", status="Created", minutes=30, created=None
         host_id=host.id,
         current_status=status,
         duration_min=minutes,
-        creation_time=to_db_time(created or datetime.now(timezone.utc)),
+        creation_time=to_db_time(created or datetime.now(UTC)),
         start_time=to_db_time(start) if start else None,
         end_time=to_db_time(end) if end else None,
     )
@@ -39,7 +39,7 @@ def seat(db, room, player, score=0, result="Created"):
     link = RoomPlayer(
         room_id=room.id,
         player_id=player.id,
-        joined_at=to_db_time(datetime.now(timezone.utc)),
+        joined_at=to_db_time(datetime.now(UTC)),
         score=score,
         result=result,
     )

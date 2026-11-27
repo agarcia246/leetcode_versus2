@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.catalog_client import CatalogUnavailable
 from app.config import GIT_SHA
 from app.database import get_db
 from app.models import (
@@ -16,7 +17,6 @@ from app.models import (
     StartRoomModel,
 )
 from app.services import create_room, get_room, join_room, start_room
-from app.catalog_client import CatalogUnavailable
 
 router = APIRouter()
 
@@ -78,7 +78,7 @@ def get_room_route(room_code: str, db: Session = Depends(get_db)):
 @router.get("/health", responses={503: {"description": "Cannot read and write its own database"}})
 def health(db: Session = Depends(get_db)):
     try:
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
         db.execute(text("UPDATE health_check SET checked_at = :now WHERE id = 1"), {"now": now})
         db.execute(text("SELECT checked_at FROM health_check WHERE id = 1")).one()
         db.commit()

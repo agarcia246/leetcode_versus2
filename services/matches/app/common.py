@@ -1,21 +1,21 @@
 """Shared helpers used by both the matches and catalog domains."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 DIFFICULTIES = ("Easy", "Medium", "Hard")
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def to_db_time(value: datetime) -> str:
     """Store timestamps as UTC ISO strings. Time columns are TEXT."""
 
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
+        value = value.replace(tzinfo=UTC)
 
-    return value.astimezone(timezone.utc).isoformat()
+    return value.astimezone(UTC).isoformat()
 
 
 def parse_db_time(value) -> datetime | None:
@@ -26,8 +26,8 @@ def parse_db_time(value) -> datetime | None:
 
     if isinstance(value, datetime):
         if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
     text = str(value).strip()
     if text.endswith("Z"):
@@ -35,6 +35,6 @@ def parse_db_time(value) -> datetime | None:
 
     parsed = datetime.fromisoformat(text)
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
+        return parsed.replace(tzinfo=UTC)
 
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)

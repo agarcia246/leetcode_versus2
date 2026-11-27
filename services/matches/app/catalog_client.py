@@ -16,7 +16,6 @@ import requests
 from app import config
 
 
-
 class CatalogUnavailable(RuntimeError):
     def __init__(self):
         super().__init__("Catalog did not answer: down, timed out, or still starting (cold start).")

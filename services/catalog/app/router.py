@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -54,7 +54,7 @@ def get_problems_route(
 @router.get("/health", responses={503: {"description": "Cannot read and write its own database"}})
 def health(db: Session = Depends(get_db)):
     try:
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
         db.execute(text("UPDATE health_check SET checked_at = :now WHERE id = 1"), {"now": now})
         db.execute(text("SELECT checked_at FROM health_check WHERE id = 1")).one()
         db.commit()
