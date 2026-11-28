@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=./system.schema.json
+student: aagarcia.ieu2024
+prefix: agarcia-ieu2024
+public_url: https://agarciaieu2024ui.z43.web.core.windows.net
+
+ui:
+  path: ui
+  storage_account: agarciaieu2024ui
+  calls:
+    - catalog
+    - matches
+
+azure:
+  resource_group: rg-agarcia-ieu2024
+  container_apps_environment: agarcia-ieu2024-env
+  sql_server: agarcia-ieu2024-sql
+  registry: ghcr.io/agarcia246
+
+services:
+  catalog:
+    description: LeetCode problem catalog, topic filters, and problem picking.
+    path: services/catalog
+    openapi: services/catalog/openapi.yaml
+    port_default: 8000
+    health: /health
+    migrations: services/catalog/migrations
+    env:
+      HOST:
+        default: "0.0.0.0"
+        description: Address the service binds to.
+      PORT:
+        default: 8000
+        description: Port the service listens on.
+      GIT_SHA:
+        default: "dev"
+        description: Deployed commit SHA reported by /health.
+      DATABASE_URL:
+        secret: true
+        description: SQL Server connection string for the catalog database.
+      CORS_ORIGINS:
+        default: "http://localhost:8080,http://localhost:5173"
+        description: Comma-separated allowed browser origins for CORS.
+    azure:
+      container_app: agarcia-ieu2024-catalog
+      sql_database: agarcia-ieu2024-catalog-db
+
+  matches:
+    description: Timed LeetCode match rooms, players, submission polling, and scoring.
+    path: services/matches
+    openapi: services/matches/openapi.yaml
+    port_default: 8000
+    health: /health
+    migrations: services/matches/migrations
+    env:
+      HOST:
+        default: "0.0.0.0"
+        description: Address the service binds to.
+      PORT:
+        default: 8000
+        description: Port the service listens on.
+      GIT_SHA:
+        default: "dev"
+        description: Deployed commit SHA reported by /health.
+      DATABASE_URL:
+        secret: true
+        description: SQL Server connection string for the matches database.
+      CATALOG_URL:
+        default: "http://catalog:8000"
+        description: Base URL of the catalog service.
+      CATALOG_TIMEOUT_S:
+        default: 20
+        description: Timeout in seconds for HTTP calls to the catalog service.
+      CORS_ORIGINS:
+        default: "http://localhost:8080,http://localhost:5173"
+        description: Comma-separated allowed browser origins for CORS.
+    calls:
+      - service: catalog
+        url_env: CATALOG_URL
+        endpoints:
+          - "POST /problems/pick"
+          - "GET /problems"
+        timeout_s: 20
+        on_failure: >-
+          Creating a room fails fast with 503 before matches writes anything.
+          Viewing a room degrades: players and scores come from matches' own
+          database, problems is empty with problems_unavailable=true, and
+          LeetCode submission polling is skipped for that round.
+    azure:
+      container_app: agarcia-ieu2024-matches
+      sql_database: agarcia-ieu2024-matches-db

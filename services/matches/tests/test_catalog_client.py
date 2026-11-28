@@ -3,9 +3,9 @@ from unittest.mock import patch
 import pytest
 import requests
 import responses
+from app.catalog_client import CatalogUnavailable
 
 from app import catalog_client, config
-from app.catalog_client import CatalogUnavailable
 from tests.factories import TWO_SUM
 
 CATALOG = "http://catalog.test"

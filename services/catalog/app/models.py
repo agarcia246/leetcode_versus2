@@ -1,5 +1,6 @@
 """Catalog domain tables: problems, topics, and their links (Research/Database.png)."""
 
+from pydantic import BaseModel
 from sqlalchemy import (
     CheckConstraint,
     Column,
@@ -9,7 +10,6 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from pydantic import BaseModel
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -19,10 +19,10 @@ class Problem(Base):
     __tablename__ = "problems"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    title = Column(String, nullable=False)
-    lc_id = Column(String, nullable=False, unique=True)
-    lc_url = Column(String, nullable=False)
-    difficulty = Column(String, nullable=False)
+    title = Column(String(300), nullable=False)
+    lc_id = Column(String(200), nullable=False, unique=True)
+    lc_url = Column(String(500), nullable=False)
+    difficulty = Column(String(10), nullable=False)
 
     __table_args__ = (
         CheckConstraint(
@@ -38,7 +38,7 @@ class Topic(Base):
     __tablename__ = "topics"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    topic_name = Column(String, nullable=False, unique=True)
+    topic_name = Column(String(100), nullable=False, unique=True)
 
     problem_links = relationship("ProblemTopic", back_populates="topic")
 
@@ -69,7 +69,7 @@ class HealthCheck(Base):
 
     __tablename__ = "health_check"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(Integer, primary_key=True, autoincrement=False)
     checked_at = Column(DateTime, nullable=True)
 
 
@@ -98,3 +98,14 @@ class TopicOut(BaseModel):
 class FiltersOut(BaseModel):
     difficulties: list[str]
     topics: list[TopicOut]
+
+
+class HealthOut(BaseModel):
+    status: str
+    db: str
+    version: str
+
+
+class ErrorOut(BaseModel):
+    detail: str
+

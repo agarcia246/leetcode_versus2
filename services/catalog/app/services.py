@@ -10,8 +10,8 @@ import random
 import requests
 from sqlalchemy.orm import Session
 
-from app.models import Problem, ProblemTopic, Topic
 from app.common import DIFFICULTIES
+from app.models import Problem, ProblemTopic, Topic
 
 LEETCODE_URL = "https://leetcode.com/graphql"
 # Per call. pick_problems makes several calls, so matches waits longer (CATALOG_TIMEOUT_S).

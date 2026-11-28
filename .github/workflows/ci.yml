@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [main] # pushes to main run CI via cd.yml
+  pull_request:
+  workflow_call:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install schema validators
+        run: pip install check-jsonschema==0.40.0 openapi-spec-validator==0.9.0
+      - name: Validate system.yaml against system.schema.json
+        run: check-jsonschema --schemafile system.schema.json system.yaml
+      - name: Validate OpenAPI specifications
+        run: openapi-spec-validator services/catalog/openapi.yaml services/matches/openapi.yaml
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [catalog, matches]
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Ci_Only_Pass1" # throwaway CI container password, never used on Azure
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Ci_Only_Pass1 -Q 'SELECT 1' -o /dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 15
+          --health-start-period 20s
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Lint with ruff
+        run: ruff check .
+      - name: Create throwaway test database
+        run: |
+          python -c "
+          import pymssql
+          with pymssql.connect('127.0.0.1', 'sa', 'Ci_Only_Pass1', 'master', autocommit=True) as conn:
+              conn.cursor().execute('CREATE DATABASE test_${{ matrix.service }}')
+          "
+      - name: Run tests with coverage gate
+        env:
+          DATABASE_URL: mssql+pymssql://sa:Ci_Only_Pass1@localhost:1433/test_${{ matrix.service }}
+        run: pytest --cov=app --cov-report=term --cov-fail-under=70
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [catalog, matches]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build service Docker image
+        run: docker build -t ${{ matrix.service }}:ci services/${{ matrix.service }}
+
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install UI dependencies
+        run: npm ci
+      - name: Lint UI
+        run: npm run lint
+      - name: Build UI
+        run: npm run build

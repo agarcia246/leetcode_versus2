@@ -1,12 +1,11 @@
+import logging
+import time
 from contextlib import asynccontextmanager
 
-
-import logging, time
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import FastAPI
 
-from app.config import HOST, PORT, CORS_ORIGINS
+from app.config import CORS_ORIGINS, HOST, PORT
 from app.database import engine, wait_for_db
 from app.migrations import run_migrations
 from app.router import router

@@ -1,0 +1,433 @@
+openapi: 3.1.0
+info:
+  title: matches
+  version: 0.1.0
+paths:
+  /rooms/create:
+    post:
+      summary: Create Room Route
+      operationId: create_room_route_rooms_create_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoomModel'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateRoomOut'
+        '400':
+          description: Invalid room settings or not enough problems
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '502':
+          description: LeetCode API error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '503':
+          description: Problem catalog is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /rooms/{room_code}/join:
+    post:
+      summary: Join Room Route
+      operationId: join_room_route_rooms__room_code__join_post
+      parameters:
+      - name: room_code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Room Code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRoomBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinRoomOut'
+        '400':
+          description: Room inactive, finished, or invalid username
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '502':
+          description: LeetCode API error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /rooms/{room_code}/start:
+    post:
+      summary: Start Room Route
+      operationId: start_room_route_rooms__room_code__start_post
+      parameters:
+      - name: room_code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Room Code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRoomBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartRoomOut'
+        '400':
+          description: Cannot start room
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '404':
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /rooms/{room_code}:
+    get:
+      summary: Get Room Route
+      operationId: get_room_route_rooms__room_code__get
+      parameters:
+      - name: room_code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Room Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomStateOut'
+        '404':
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /health:
+    get:
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOut'
+        '503':
+          description: Cannot read and write its own database
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOut'
+components:
+  schemas:
+    CreateRoomModel:
+      properties:
+        host_username:
+          type: string
+          title: Host Username
+        duration:
+          type: integer
+          title: Duration
+        problem_count:
+          type: integer
+          title: Problem Count
+        difficulty:
+          type: string
+          title: Difficulty
+        topics:
+          items:
+            type: string
+          type: array
+          title: Topics
+      type: object
+      required:
+      - host_username
+      - duration
+      - problem_count
+      - difficulty
+      - topics
+      title: CreateRoomModel
+    CreateRoomOut:
+      properties:
+        room_code:
+          type: string
+          title: Room Code
+        room_id:
+          type: integer
+          title: Room Id
+        host_id:
+          type: integer
+          title: Host Id
+      type: object
+      required:
+      - room_code
+      - room_id
+      - host_id
+      title: CreateRoomOut
+    ErrorOut:
+      properties:
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - detail
+      title: ErrorOut
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthOut:
+      properties:
+        status:
+          type: string
+          title: Status
+        db:
+          type: string
+          title: Db
+        version:
+          type: string
+          title: Version
+      type: object
+      required:
+      - status
+      - db
+      - version
+      title: HealthOut
+    JoinRoomBody:
+      properties:
+        username:
+          type: string
+          title: Username
+      type: object
+      required:
+      - username
+      title: JoinRoomBody
+    JoinRoomOut:
+      properties:
+        message:
+          type: string
+          title: Message
+        room_code:
+          type: string
+          title: Room Code
+        player_id:
+          type: integer
+          title: Player Id
+      type: object
+      required:
+      - message
+      - room_code
+      - player_id
+      title: JoinRoomOut
+    RoomPlayerOut:
+      properties:
+        player_id:
+          type: integer
+          title: Player Id
+        username:
+          type: string
+          title: Username
+        score:
+          type: integer
+          title: Score
+        result:
+          type: string
+          title: Result
+      type: object
+      required:
+      - player_id
+      - username
+      - score
+      - result
+      title: RoomPlayerOut
+    RoomProblemOut:
+      properties:
+        title:
+          type: string
+          title: Title
+        slug:
+          type: string
+          title: Slug
+        url:
+          type: string
+          title: Url
+        difficulty:
+          type: string
+          title: Difficulty
+        display_order:
+          type: integer
+          title: Display Order
+      type: object
+      required:
+      - title
+      - slug
+      - url
+      - difficulty
+      - display_order
+      title: RoomProblemOut
+    RoomStateOut:
+      properties:
+        room_code:
+          type: string
+          title: Room Code
+        status:
+          type: string
+          title: Status
+        start_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Time
+        end_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Time
+        players:
+          items:
+            $ref: '#/components/schemas/RoomPlayerOut'
+          type: array
+          title: Players
+        problems:
+          items:
+            $ref: '#/components/schemas/RoomProblemOut'
+          type: array
+          title: Problems
+        problems_unavailable:
+          type: boolean
+          title: Problems Unavailable
+      type: object
+      required:
+      - room_code
+      - status
+      - start_time
+      - end_time
+      - players
+      - problems
+      - problems_unavailable
+      title: RoomStateOut
+    StartRoomBody:
+      properties:
+        player_id:
+          type: integer
+          title: Player Id
+      type: object
+      required:
+      - player_id
+      title: StartRoomBody
+    StartRoomOut:
+      properties:
+        message:
+          type: string
+          title: Message
+        room_code:
+          type: string
+          title: Room Code
+        start_time:
+          type: string
+          title: Start Time
+        end_time:
+          type: string
+          title: End Time
+      type: object
+      required:
+      - message
+      - room_code
+      - start_time
+      - end_time
+      title: StartRoomOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

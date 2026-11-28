@@ -1,15 +1,15 @@
 """Matches domain: rooms, players, lobby lifecycle, and results."""
 
-from datetime import datetime, timedelta, timezone
 import random
 import string
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.common import DIFFICULTIES, parse_db_time, to_db_time, utc_now
 from app import catalog_client
+from app.common import DIFFICULTIES, parse_db_time, to_db_time, utc_now
 from app.leetcode import get_leetcode_player_submissions, lookup_leetcode_user
 from app.models import (
     CreateRoomModel,
@@ -152,10 +152,7 @@ def submission_in_window(
     if start_time is None or submission_time < start_time:
         return False
 
-    if end_time is not None and submission_time > end_time:
-        return False
-
-    return True
+    return end_time is None or submission_time <= end_time
 
 
 def canonical_submission_status(status_display: str | None) -> str:
@@ -196,7 +193,7 @@ def record_match_submissions(
         try:
             submission_time = datetime.fromtimestamp(
                 int(submission["timestamp"]),
-                tz=timezone.utc,
+                tz=UTC,
             )
         except (TypeError, ValueError, KeyError):
             continue

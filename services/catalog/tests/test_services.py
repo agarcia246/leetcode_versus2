@@ -1,7 +1,6 @@
 from unittest.mock import patch
 
 import pytest
-
 from app.models import Problem, ProblemTopic, Topic
 from app.services import (
     fetch_problems_for_topics,
@@ -14,8 +13,8 @@ from app.services import (
     resolve_topics,
     upsert_problem,
 )
-from tests.factories import add_problem
 
+from tests.factories import add_problem
 
 TWO_SUM = {
     "title": "Two Sum",
@@ -56,23 +55,23 @@ def test_leetcode_graphql_success_and_failures():
     with patch("app.services.requests.post", return_value=Response({"data": {}})):
         assert leetcode_graphql("query {}") == {"data": {}}
 
-    with patch("app.services.requests.post", return_value=Response({}, fail=True)):
-        with pytest.raises(RuntimeError, match="LeetCode API error"):
-            leetcode_graphql("query {}")
+    with (
+        patch("app.services.requests.post", return_value=Response({}, fail=True)),
+        pytest.raises(RuntimeError, match="LeetCode API error"),
+    ):
+        leetcode_graphql("query {}")
 
     with patch(
         "app.services.requests.post",
         return_value=Response({"errors": [{"message": "bad query"}]}),
-    ):
-        with pytest.raises(RuntimeError, match="bad query"):
-            leetcode_graphql("query {}")
+    ), pytest.raises(RuntimeError, match="bad query"):
+        leetcode_graphql("query {}")
 
     with patch(
         "app.services.requests.post",
         return_value=Response({"errors": [{}]}),
-    ):
-        with pytest.raises(RuntimeError, match="Invalid LeetCode response"):
-            leetcode_graphql("query {}")
+    ), pytest.raises(RuntimeError, match="Invalid LeetCode response"):
+        leetcode_graphql("query {}")
 
 
 def test_fetch_and_resolve_topics(db):
@@ -80,9 +79,11 @@ def test_fetch_and_resolve_topics(db):
         tags = fetch_topic_tags()
     assert tags == [{"name": "Array", "slug": "array"}]
 
-    with patch("app.services.leetcode_graphql", return_value={"data": {}}):
-        with pytest.raises(RuntimeError, match="no topic tags"):
-            fetch_topic_tags()
+    with (
+        patch("app.services.leetcode_graphql", return_value={"data": {}}),
+        pytest.raises(RuntimeError, match="no topic tags"),
+    ):
+        fetch_topic_tags()
 
     with patch("app.services.fetch_topic_tags", return_value=[{"name": "Array", "slug": "array"}]):
         resolved = resolve_topics(db, ["Array", "array"])
@@ -167,27 +168,33 @@ def test_pick_problems_returns_a_sample_and_falls_back(db):
         },
     ]
 
-    with patch("app.services.fetch_topic_tags", return_value=[{"name": "Array", "slug": "array"}]):
-        with patch("app.services.fetch_problems_for_topics", return_value=questions):
-            with patch("app.services.random.sample", side_effect=lambda ids, count: ids[:count]):
-                picked = pick_problems(db, 1, ["Array"], "Easy")
+    with (
+        patch("app.services.fetch_topic_tags", return_value=[{"name": "Array", "slug": "array"}]),
+        patch("app.services.fetch_problems_for_topics", return_value=questions),
+        patch("app.services.random.sample", side_effect=lambda ids, count: ids[:count]),
+    ):
+        picked = pick_problems(db, 1, ["Array"], "Easy")
 
     assert [problem["slug"] for problem in picked] == ["two-sum"]
     assert set(picked[0]) == {"id", "title", "slug", "url", "difficulty"}
     assert db.query(Problem).count() == 2
 
     saved = add_problem(db, slug="local-only", topic="Hash Table")
-    with patch("app.services.fetch_topic_tags", return_value=[{"name": "Hash Table", "slug": "hash-table"}]):
-        with patch("app.services.fetch_problems_for_topics", side_effect=RuntimeError("down")):
-            fallback = pick_problems(db, 1, ["Hash Table"], "Easy")
+    with (
+        patch("app.services.fetch_topic_tags", return_value=[{"name": "Hash Table", "slug": "hash-table"}]),
+        patch("app.services.fetch_problems_for_topics", side_effect=RuntimeError("down")),
+    ):
+        fallback = pick_problems(db, 1, ["Hash Table"], "Easy")
 
     assert [problem["id"] for problem in fallback] == [saved.id]
 
-    with patch("app.services.fetch_topic_tags", return_value=[{"name": "Array", "slug": "array"}]):
-        with patch("app.services.fetch_problems_for_topics", side_effect=RuntimeError("down")):
-            with patch("app.services.local_problem_ids", return_value=[]):
-                with pytest.raises(ValueError, match="Not enough problems"):
-                    pick_problems(db, 1, ["Array"], "Easy")
+    with (
+        patch("app.services.fetch_topic_tags", return_value=[{"name": "Array", "slug": "array"}]),
+        patch("app.services.fetch_problems_for_topics", side_effect=RuntimeError("down")),
+        patch("app.services.local_problem_ids", return_value=[]),
+        pytest.raises(ValueError, match="Not enough problems"),
+    ):
+        pick_problems(db, 1, ["Array"], "Easy")
 
 
 def test_get_problems_keeps_order_and_skips_unknown_ids(db):

@@ -1,0 +1,4 @@
+# FastAPI uses Depends() and Query() as argument defaults. That is how
+# dependency injection is declared, not a mutable default value.
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

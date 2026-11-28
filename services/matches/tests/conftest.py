@@ -2,19 +2,22 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
+import app.models  # noqa: F401
 import pytest
+from app.database import Base
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import app.models  # noqa: F401  (registers this service's tables on Base)
-from app.database import Base
-
-engine = create_engine(
-    "sqlite:///:memory:",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,  # one shared in-memory DB, also across TestClient's threads
-)
+url = os.environ["DATABASE_URL"]
+if url.startswith("mssql"):
+    engine = create_engine(url, pool_pre_ping=True)
+else:
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 
 TestingSessionLocal = sessionmaker(bind=engine)
 
@@ -23,7 +26,6 @@ TestingSessionLocal = sessionmaker(bind=engine)
 def db():
     Base.metadata.create_all(bind=engine)
     session = TestingSessionLocal()
-
     try:
         yield session
     finally:

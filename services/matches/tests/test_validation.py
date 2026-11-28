@@ -1,5 +1,4 @@
 import pytest
-
 from app.models import CreateRoomModel
 from app.services import validate_room_settings
 

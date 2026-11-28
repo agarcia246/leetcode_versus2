@@ -15,15 +15,15 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
-from app.database import Base
 from app.common import DIFFICULTIES
+from app.database import Base
 
 
 class Player(Base):
     __tablename__ = "players"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    lc_user = Column(String, nullable=False, unique=True)
+    lc_user = Column(String(100), nullable=False, unique=True)
 
     hosted_rooms = relationship("Room", back_populates="host")
     room_links = relationship("RoomPlayer", back_populates="player")
@@ -34,14 +34,14 @@ class Room(Base):
     __tablename__ = "rooms"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    room_code = Column(String, nullable=False, unique=True)
+    room_code = Column(String(16), nullable=False, unique=True)
     host_id = Column(Integer, ForeignKey("players.id"), nullable=False)
-    current_status = Column(String, nullable=False, default="Created")
+    current_status = Column(String(20), nullable=False, default="Created")
     duration_min = Column(Integer, nullable=False, default=30)
-    creation_time = Column(Text, nullable=False)
-    start_time = Column(Text)
-    end_time = Column(Text)
-    last_polled_at = Column(Text)
+    creation_time = Column(String(40), nullable=False)
+    start_time = Column(String(40))
+    end_time = Column(String(40))
+    last_polled_at = Column(String(40))
     poll_error = Column(Text)
 
     __table_args__ = (
@@ -95,9 +95,9 @@ class RoomPlayer(Base):
         ForeignKey("players.id", ondelete="CASCADE"),
         nullable=False,
     )
-    joined_at = Column(Text, nullable=False)
+    joined_at = Column(String(40), nullable=False)
     score = Column(Integer, nullable=False, default=0)
-    result = Column(String, nullable=False, default="Created")
+    result = Column(String(20), nullable=False, default="Created")
 
     __table_args__ = (
         UniqueConstraint("room_id", "player_id"),
@@ -127,8 +127,8 @@ class Submission(Base):
     )
     # Catalog's problems.id, kept as a plain ID for the same reason as RoomProblem.
     problem_id = Column(Integer, nullable=False)
-    submitted_at = Column(Text, nullable=False)
-    current_status = Column(String, nullable=False)
+    submitted_at = Column(String(40), nullable=False)
+    current_status = Column(String(20), nullable=False)
 
     __table_args__ = (
         CheckConstraint(
@@ -146,7 +146,7 @@ class HealthCheck(Base):
 
     __tablename__ = "health_check"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(Integer, primary_key=True, autoincrement=False)
     checked_at = Column(DateTime, nullable=True)
 
 
@@ -219,3 +219,61 @@ class RoomStatus(str, enum.Enum):
     ACTIVE = "Active"
     INACTIVE = "Inactive"
     FINISHED = "Finished"
+
+
+# --- HTTP response bodies --------------------------------------------------------
+
+
+class CreateRoomOut(BaseModel):
+    room_code: str
+    room_id: int
+    host_id: int
+
+
+class JoinRoomOut(BaseModel):
+    message: str
+    room_code: str
+    player_id: int
+
+
+class StartRoomOut(BaseModel):
+    message: str
+    room_code: str
+    start_time: str
+    end_time: str
+
+
+class RoomPlayerOut(BaseModel):
+    player_id: int
+    username: str
+    score: int
+    result: str
+
+
+class RoomProblemOut(BaseModel):
+    title: str
+    slug: str
+    url: str
+    difficulty: str
+    display_order: int
+
+
+class RoomStateOut(BaseModel):
+    room_code: str
+    status: str
+    start_time: str | None
+    end_time: str | None
+    players: list[RoomPlayerOut]
+    problems: list[RoomProblemOut]
+    problems_unavailable: bool
+
+
+class HealthOut(BaseModel):
+    status: str
+    db: str
+    version: str
+
+
+class ErrorOut(BaseModel):
+    detail: str
+

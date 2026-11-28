@@ -1,9 +1,7 @@
-from datetime import datetime, timedelta, timezone
-
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
-
 from app.leetcode import (
     get_leetcode_player_submissions,
     leetcode_graphql,
@@ -11,11 +9,12 @@ from app.leetcode import (
 )
 from app.models import Submission
 from app.services import record_match_submissions
+
 from tests.factories import TWO_SUM, add_player, add_room, attach, seat
 
 
 def open_match(db):
-    start = datetime.now(timezone.utc) - timedelta(minutes=5)
+    start = datetime.now(UTC) - timedelta(minutes=5)
     end = start + timedelta(minutes=30)
     host = add_player(db, "alex")
     room = add_room(db, host, status="Active", start=start, end=end)
@@ -161,16 +160,17 @@ def test_leetcode_graphql_success_and_failures():
     with patch("app.leetcode.requests.post", return_value=Response({"data": {}})):
         assert leetcode_graphql("query {}") == {"data": {}}
 
-    with patch("app.leetcode.requests.post", return_value=Response({}, fail=True)):
-        with pytest.raises(RuntimeError, match="LeetCode API error"):
-            leetcode_graphql("query {}")
+    with (
+        patch("app.leetcode.requests.post", return_value=Response({}, fail=True)),
+        pytest.raises(RuntimeError, match="LeetCode API error"),
+    ):
+        leetcode_graphql("query {}")
 
     with patch(
         "app.leetcode.requests.post",
         return_value=Response({"errors": [{"message": "bad query"}]}),
-    ):
-        with pytest.raises(RuntimeError, match="bad query"):
-            leetcode_graphql("query {}")
+    ), pytest.raises(RuntimeError, match="bad query"):
+        leetcode_graphql("query {}")
 
 
 def test_lookup_leetcode_user():
@@ -183,6 +183,5 @@ def test_lookup_leetcode_user():
     with patch(
         "app.leetcode.leetcode_graphql",
         return_value={"data": {"matchedUser": None}},
-    ):
-        with pytest.raises(ValueError, match="not found"):
-            lookup_leetcode_user("missing")
+    ), pytest.raises(ValueError, match="not found"):
+        lookup_leetcode_user("missing")

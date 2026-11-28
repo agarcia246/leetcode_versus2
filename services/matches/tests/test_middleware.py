@@ -1,11 +1,10 @@
 import logging
 
 import pytest
-from fastapi.testclient import TestClient
-
 from app.config import CORS_ORIGINS
 from app.database import get_db
 from app.main import app
+from fastapi.testclient import TestClient
 
 UI_ORIGIN = CORS_ORIGINS[0]  # http://localhost:8080 unless CORS_ORIGINS is set
 OTHER_ORIGIN = "https://evil.example.com"
@@ -68,5 +67,5 @@ def test_every_request_logs_method_path_status_and_duration(client, caplog):
     lines = [record.getMessage() for record in caplog.records if record.name == "matches"]
     assert len(lines) == 1
     method, path, status, duration = lines[0].split()
-    assert (method, path, status) == ("GET", "/rooms/NOPE00".split("?")[0], "404")
+    assert (method, path, status) == ("GET", ["/rooms/NOPE00"][0], "404")
     assert duration.endswith("ms") and float(duration[:-2]) >= 0

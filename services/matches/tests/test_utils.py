@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from app.common import parse_db_time, to_db_time
@@ -12,25 +12,26 @@ from app.services import (
     get_or_create_player,
     submission_in_window,
 )
+
 from tests.factories import add_player, add_room
 
 
 def test_submission_inside_window():
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     end = start + timedelta(minutes=30)
 
     assert submission_in_window(start + timedelta(minutes=5), start, end) is True
 
 
 def test_submission_before_start():
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     end = start + timedelta(minutes=30)
 
     assert submission_in_window(start - timedelta(seconds=1), start, end) is False
 
 
 def test_submission_after_end_or_without_start():
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     end = start + timedelta(minutes=30)
 
     assert submission_in_window(end + timedelta(seconds=1), start, end) is False
@@ -47,13 +48,13 @@ def test_status_mapping():
 
 def test_timestamp_round_trip():
     naive = datetime(2026, 10, 4, 12, 0, 0)
-    aware = datetime(2026, 10, 4, 12, 0, tzinfo=timezone.utc)
+    aware = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 
     stored = to_db_time(naive)
-    assert parse_db_time(stored) == naive.replace(tzinfo=timezone.utc)
-    assert parse_db_time(aware).tzinfo == timezone.utc
+    assert parse_db_time(stored) == naive.replace(tzinfo=UTC)
+    assert parse_db_time(aware).tzinfo == UTC
     assert parse_db_time(None) is None
-    assert parse_db_time(naive).tzinfo == timezone.utc
+    assert parse_db_time(naive).tzinfo == UTC
     assert parse_db_time("2026-10-04T12:00:00Z") == aware
     assert parse_db_time("2026-10-04T12:00:00") == aware
 
@@ -89,7 +90,7 @@ def test_get_or_create_player_reuses_existing_name(db):
 
 
 def test_expire_inactive_lobby():
-    created = datetime.now(timezone.utc) - timedelta(hours=2)
+    created = datetime.now(UTC) - timedelta(hours=2)
     room = type("Room", (), {})()
     room.current_status = "Active"
     room.creation_time = to_db_time(created)
@@ -103,7 +104,7 @@ def test_expire_inactive_lobby():
     assert room.current_status == "Created"
 
     room.creation_time = to_db_time(created)
-    expire_inactive_lobby(room, now=datetime.now(timezone.utc))
+    expire_inactive_lobby(room, now=datetime.now(UTC))
     assert room.current_status == "Inactive"
 
 

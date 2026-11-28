@@ -1,10 +1,10 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
-
+import responses
+from app.catalog_client import CatalogUnavailable
 from app.models import (
     CreateRoomModel,
     GetRoomModel,
@@ -16,10 +16,9 @@ from app.models import (
     StartRoomModel,
 )
 from app.services import create_room, get_room, join_room, start_room
-import responses
+from fastapi import HTTPException
 
 from app import config
-from app.catalog_client import CatalogUnavailable
 from tests.factories import TWO_SUM, add_player, add_room, attach, seat
 
 
@@ -108,13 +107,15 @@ def test_create_then_get_room_across_the_seam(mock_lookup, db):
 
 def test_join_room_paths(db):
     host = add_player(db, "alex")
-    created = datetime.now(timezone.utc) - timedelta(hours=2)
+    created = datetime.now(UTC) - timedelta(hours=2)
     room = add_room(db, host, created=created)
     seat(db, room, host)
 
-    with patch("app.services.lookup_leetcode_user", return_value="sam"):
-        with pytest.raises(HTTPException) as inactive:
-            join_room(db, JoinRoomModel(username="sam", room_code="room01"))
+    with (
+        patch("app.services.lookup_leetcode_user", return_value="sam"),
+        pytest.raises(HTTPException) as inactive,
+    ):
+        join_room(db, JoinRoomModel(username="sam", room_code="room01"))
     assert inactive.value.status_code == 400
     assert inactive.value.detail == "Room is inactive"
 
@@ -132,26 +133,28 @@ def test_join_room_paths(db):
         join_room(db, JoinRoomModel(username="sam", room_code="NOPE00"))
     assert missing.value.status_code == 404
 
-    finished = add_room(db, host, code="DONE01", status="Finished")
+    add_room(db, host, code="DONE01", status="Finished")
     with pytest.raises(HTTPException) as done:
         join_room(db, JoinRoomModel(username="sam", room_code="DONE01"))
     assert done.value.detail == "Room already finished"
 
-    live = add_room(db, host, code="LIVE01", status="Active")
+    add_room(db, host, code="LIVE01", status="Active")
     with patch("app.services.lookup_leetcode_user", return_value="late"):
         late = join_room(db, JoinRoomModel(username="late", room_code="LIVE01"))
     seated = db.query(RoomPlayer).filter(RoomPlayer.player_id == late["player_id"]).one()
     assert seated.result == "In_Progress"
 
-    with patch("app.services.get_or_create_player", side_effect=RuntimeError("db down")):
-        with pytest.raises(RuntimeError, match="db down"):
-            join_room(db, JoinRoomModel(username="sam", room_code="FRESH1"))
+    with (
+        patch("app.services.get_or_create_player", side_effect=RuntimeError("db down")),
+        pytest.raises(RuntimeError, match="db down"),
+    ):
+        join_room(db, JoinRoomModel(username="sam", room_code="FRESH1"))
 
 
 def test_start_room_paths(db):
     host = add_player(db, "alex")
     guest = add_player(db, "sam")
-    created = datetime.now(timezone.utc) - timedelta(hours=2)
+    created = datetime.now(UTC) - timedelta(hours=2)
     expired = add_room(db, host, code="OLD001", created=created)
     seat(db, expired, host)
     seat(db, expired, guest)
@@ -197,9 +200,11 @@ def test_start_room_paths(db):
     seat(db, boom, guest)
     attach(db, boom, TWO_SUM["id"])
     db.commit()
-    with patch("app.services.utc_now", side_effect=[datetime.now(timezone.utc), RuntimeError("clock")]):
-        with pytest.raises(RuntimeError, match="clock"):
-            start_room(db, StartRoomModel(player_id=host.id, room_code="BOOM01"))
+    with (
+        patch("app.services.utc_now", side_effect=[datetime.now(UTC), RuntimeError("clock")]),
+        pytest.raises(RuntimeError, match="clock"),
+    ):
+        start_room(db, StartRoomModel(player_id=host.id, room_code="BOOM01"))
 
 
 def test_get_room_polls_scores_and_finishes(db):
@@ -207,7 +212,7 @@ def test_get_room_polls_scores_and_finishes(db):
         get_room(db, GetRoomModel(room_code="NOPE00"))
     assert missing.value.status_code == 404
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     host = add_player(db, "alex")
     guest = add_player(db, "sam")
     room = add_room(
@@ -234,9 +239,11 @@ def test_get_room_polls_scores_and_finishes(db):
             return {"submissions": [accepted], "hidden": False}
         raise RuntimeError("timeout")
 
-    with patch("app.services.get_leetcode_player_submissions", side_effect=submissions):
-        with patch("app.services.catalog_client.get_problems", return_value=[TWO_SUM]):
-            state = get_room(db, GetRoomModel(room_code="live01"))
+    with (
+        patch("app.services.get_leetcode_player_submissions", side_effect=submissions),
+        patch("app.services.catalog_client.get_problems", return_value=[TWO_SUM]),
+    ):
+        state = get_room(db, GetRoomModel(room_code="live01"))
 
     assert state["status"] == "Active"
     assert state["problems"][0]["slug"] == "two-sum"
@@ -288,15 +295,17 @@ def test_get_room_polls_scores_and_finishes(db):
     broken = add_room(db, host, code="BROKE1", status="Active", start=now - timedelta(minutes=5), end=now + timedelta(minutes=10))
     seat(db, broken, host, result="In_Progress")
     db.commit()
-    with patch("app.services.get_leetcode_player_submissions", side_effect=ValueError("boom")):
-        with pytest.raises(ValueError, match="boom"):
-            get_room(db, GetRoomModel(room_code="BROKE1"))
+    with (
+        patch("app.services.get_leetcode_player_submissions", side_effect=ValueError("boom")),
+        pytest.raises(ValueError, match="boom"),
+    ):
+        get_room(db, GetRoomModel(room_code="BROKE1"))
     assert db.get(Room, broken.id).poll_error == "boom"
     assert host_seat.score == 1
 
 
 def test_get_room_degrades_when_the_catalog_is_unavailable(db):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     host = add_player(db, "alex")
     guest = add_player(db, "sam")
     room = add_room(
@@ -312,9 +321,11 @@ def test_get_room_degrades_when_the_catalog_is_unavailable(db):
     attach(db, room, TWO_SUM["id"])
     db.commit()
 
-    with patch("app.services.catalog_client.get_problems", side_effect=CatalogUnavailable()):
-        with patch("app.services.get_leetcode_player_submissions") as poll:
-            state = get_room(db, GetRoomModel(room_code="LIVE01"))
+    with (
+        patch("app.services.catalog_client.get_problems", side_effect=CatalogUnavailable()),
+        patch("app.services.get_leetcode_player_submissions") as poll,
+    ):
+        state = get_room(db, GetRoomModel(room_code="LIVE01"))
 
     # The room still loads: players and scores come from matches' own database.
     assert state["status"] == "Active"
