@@ -13,7 +13,7 @@ ui:
 azure:
   resource_group: rg-agarcia-ieu2024
   container_apps_environment: agarcia-ieu2024-env
-  sql_server: agarcia-ieu2024-sql
+  sql_server: agarcia-ieu2024-sql2
   registry: ghcr.io/agarcia246
 
 services:
