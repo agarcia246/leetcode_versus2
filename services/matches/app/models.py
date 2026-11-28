@@ -219,3 +219,61 @@ class RoomStatus(str, enum.Enum):
     ACTIVE = "Active"
     INACTIVE = "Inactive"
     FINISHED = "Finished"
+
+
+# --- HTTP response bodies --------------------------------------------------------
+
+
+class CreateRoomOut(BaseModel):
+    room_code: str
+    room_id: int
+    host_id: int
+
+
+class JoinRoomOut(BaseModel):
+    message: str
+    room_code: str
+    player_id: int
+
+
+class StartRoomOut(BaseModel):
+    message: str
+    room_code: str
+    start_time: str
+    end_time: str
+
+
+class RoomPlayerOut(BaseModel):
+    player_id: int
+    username: str
+    score: int
+    result: str
+
+
+class RoomProblemOut(BaseModel):
+    title: str
+    slug: str
+    url: str
+    difficulty: str
+    display_order: int
+
+
+class RoomStateOut(BaseModel):
+    room_code: str
+    status: str
+    start_time: str | None
+    end_time: str | None
+    players: list[RoomPlayerOut]
+    problems: list[RoomProblemOut]
+    problems_unavailable: bool
+
+
+class HealthOut(BaseModel):
+    status: str
+    db: str
+    version: str
+
+
+class ErrorOut(BaseModel):
+    detail: str
+

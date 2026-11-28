@@ -1,0 +1,255 @@
+openapi: 3.1.0
+info:
+  title: catalog
+  version: 0.1.0
+paths:
+  /filters:
+    get:
+      summary: List Filters Route
+      description: Topics and difficulties the UI can offer when creating a room.
+      operationId: list_filters_route_filters_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiltersOut'
+        '502':
+          description: LeetCode API error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+  /problems/pick:
+    post:
+      summary: Pick Problems Route
+      description: 'Called by matches when a room is created: `count` problems for
+        the filters.'
+      operationId: pick_problems_route_problems_pick_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickProblemsBody'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ProblemOut'
+                type: array
+                title: Response Pick Problems Route Problems Pick Post
+        '400':
+          description: Invalid filter or not enough problems
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '502':
+          description: LeetCode API error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /problems:
+    get:
+      summary: Get Problems Route
+      description: Called by matches to show a room's problems. Unknown IDs are left
+        out.
+      operationId: get_problems_route_problems_get
+      parameters:
+      - name: ids
+        in: query
+        required: false
+        schema:
+          type: string
+          description: Comma-separated problem IDs, e.g. 1,2,3
+          default: ''
+          title: Ids
+        description: Comma-separated problem IDs, e.g. 1,2,3
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProblemOut'
+                title: Response Get Problems Route Problems Get
+        '400':
+          description: ids must be comma-separated integers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /health:
+    get:
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOut'
+        '503':
+          description: Cannot read and write its own database
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOut'
+components:
+  schemas:
+    ErrorOut:
+      properties:
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - detail
+      title: ErrorOut
+    FiltersOut:
+      properties:
+        difficulties:
+          items:
+            type: string
+          type: array
+          title: Difficulties
+        topics:
+          items:
+            $ref: '#/components/schemas/TopicOut'
+          type: array
+          title: Topics
+      type: object
+      required:
+      - difficulties
+      - topics
+      title: FiltersOut
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthOut:
+      properties:
+        status:
+          type: string
+          title: Status
+        db:
+          type: string
+          title: Db
+        version:
+          type: string
+          title: Version
+      type: object
+      required:
+      - status
+      - db
+      - version
+      title: HealthOut
+    PickProblemsBody:
+      properties:
+        count:
+          type: integer
+          title: Count
+        topics:
+          items:
+            type: string
+          type: array
+          title: Topics
+        difficulty:
+          type: string
+          title: Difficulty
+      type: object
+      required:
+      - count
+      - topics
+      - difficulty
+      title: PickProblemsBody
+    ProblemOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        title:
+          type: string
+          title: Title
+        slug:
+          type: string
+          title: Slug
+        url:
+          type: string
+          title: Url
+        difficulty:
+          type: string
+          title: Difficulty
+      type: object
+      required:
+      - id
+      - title
+      - slug
+      - url
+      - difficulty
+      title: ProblemOut
+    TopicOut:
+      properties:
+        name:
+          type: string
+          title: Name
+        slug:
+          type: string
+          title: Slug
+      type: object
+      required:
+      - name
+      - slug
+      title: TopicOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

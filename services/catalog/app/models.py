@@ -98,3 +98,14 @@ class TopicOut(BaseModel):
 class FiltersOut(BaseModel):
     difficulties: list[str]
     topics: list[TopicOut]
+
+
+class HealthOut(BaseModel):
+    status: str
+    db: str
+    version: str
+
+
+class ErrorOut(BaseModel):
+    detail: str
+
