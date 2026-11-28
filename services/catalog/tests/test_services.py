@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import pytest
+
 from app.models import Problem, ProblemTopic, Topic
 from app.services import (
     fetch_problems_for_topics,
@@ -13,7 +14,6 @@ from app.services import (
     resolve_topics,
     upsert_problem,
 )
-
 from tests.factories import add_problem
 
 TWO_SUM = {

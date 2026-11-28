@@ -12,7 +12,6 @@ from app.services import (
     get_or_create_player,
     submission_in_window,
 )
-
 from tests.factories import add_player, add_room
 
 

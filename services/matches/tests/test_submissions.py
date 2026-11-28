@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+
 from app.leetcode import (
     get_leetcode_player_submissions,
     leetcode_graphql,
@@ -9,7 +10,6 @@ from app.leetcode import (
 )
 from app.models import Submission
 from app.services import record_match_submissions
-
 from tests.factories import TWO_SUM, add_player, add_room, attach, seat
 
 

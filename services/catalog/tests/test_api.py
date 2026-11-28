@@ -1,10 +1,10 @@
 from unittest.mock import patch
 
 import pytest
-from app.database import get_db
-from app.main import app
 from fastapi.testclient import TestClient
 
+from app.database import get_db
+from app.main import app
 from tests.factories import add_problem
 
 

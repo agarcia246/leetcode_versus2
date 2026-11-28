@@ -4,6 +4,9 @@ from unittest.mock import patch
 
 import pytest
 import responses
+from fastapi import HTTPException
+
+from app import config
 from app.catalog_client import CatalogUnavailable
 from app.models import (
     CreateRoomModel,
@@ -16,9 +19,6 @@ from app.models import (
     StartRoomModel,
 )
 from app.services import create_room, get_room, join_room, start_room
-from fastapi import HTTPException
-
-from app import config
 from tests.factories import TWO_SUM, add_player, add_room, attach, seat
 
 

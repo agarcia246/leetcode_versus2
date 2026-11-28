@@ -2,3 +2,8 @@
 # dependency injection is declared, not a mutable default value.
 [lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+# Each service lives under services/<name>/ with its own app/ and tests/ packages.
+[lint.isort]
+known-first-party = ["app", "tests"]
+
