@@ -20,12 +20,23 @@ def add_player(db, username):
     return player
 
 
-def add_room(db, host, code="ROOM01", status="Created", minutes=30, created=None, start=None, end=None):
+def add_room(
+    db,
+    host,
+    code="ROOM01",
+    status="Created",
+    minutes=30,
+    problem_count=0,
+    created=None,
+    start=None,
+    end=None,
+):
     room = Room(
         room_code=code,
         host_id=host.id,
         current_status=status,
         duration_min=minutes,
+        problem_count=problem_count,
         creation_time=to_db_time(created or datetime.now(UTC)),
         start_time=to_db_time(start) if start else None,
         end_time=to_db_time(end) if end else None,

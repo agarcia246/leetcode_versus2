@@ -60,7 +60,7 @@ def test_create_room_success_passes_the_result_through(client):
 
 def test_get_room_over_http_degrades_when_the_catalog_is_unavailable(client, db):
     host = add_player(db, "alex")
-    room = add_room(db, host, code="ROOM01")
+    room = add_room(db, host, code="ROOM01", problem_count=1)
     seat(db, room, host)
     attach(db, room, TWO_SUM["id"])
     db.commit()
@@ -70,6 +70,7 @@ def test_get_room_over_http_degrades_when_the_catalog_is_unavailable(client, db)
 
     assert response.status_code == 200
     body = response.json()
+    assert body["problem_count"] == 1
     assert body["problems_unavailable"] is True
     assert body["problems"] == []
     assert [player["username"] for player in body["players"]] == ["alex"]
