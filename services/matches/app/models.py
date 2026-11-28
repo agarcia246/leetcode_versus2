@@ -38,6 +38,7 @@ class Room(Base):
     host_id = Column(Integer, ForeignKey("players.id"), nullable=False)
     current_status = Column(String(20), nullable=False, default="Created")
     duration_min = Column(Integer, nullable=False, default=30)
+    problem_count = Column(Integer, nullable=False, default=0)
     creation_time = Column(String(40), nullable=False)
     start_time = Column(String(40))
     end_time = Column(String(40))
@@ -263,6 +264,7 @@ class RoomStateOut(BaseModel):
     status: str
     start_time: str | None
     end_time: str | None
+    problem_count: int
     players: list[RoomPlayerOut]
     problems: list[RoomProblemOut]
     problems_unavailable: bool

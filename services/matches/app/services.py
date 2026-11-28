@@ -296,6 +296,7 @@ def create_room(db: Session, model: CreateRoomModel):
             host_id=host.id,
             current_status=ROOM_STATUS_CREATED,
             duration_min=model.duration,
+            problem_count=model.problem_count,
             creation_time=to_db_time(utc_now()),
             start_time=None,
             end_time=None,
@@ -583,6 +584,7 @@ def get_room(db: Session, model: GetRoomModel):
             "status": room.current_status,
             "start_time": room.start_time,
             "end_time": room.end_time,
+            "problem_count": room.problem_count,
             "players": [
                 {
                     "player_id": room_player.player_id,

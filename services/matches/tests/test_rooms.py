@@ -102,6 +102,7 @@ def test_create_then_get_room_across_the_seam(mock_lookup, db):
     assert lookup.calls[0].request.params == {"ids": "1,2"}
     assert [problem["slug"] for problem in state["problems"]] == ["two-sum", "contains-duplicate"]
     assert [problem["display_order"] for problem in state["problems"]] == [0, 1]
+    assert state["problem_count"] == 2
     assert state["problems_unavailable"] is False
 
 
@@ -313,6 +314,7 @@ def test_get_room_degrades_when_the_catalog_is_unavailable(db):
         host,
         code="LIVE01",
         status="Active",
+        problem_count=1,
         start=now - timedelta(minutes=5),
         end=now + timedelta(minutes=25),
     )
@@ -330,7 +332,8 @@ def test_get_room_degrades_when_the_catalog_is_unavailable(db):
     # The room still loads: players and scores come from matches' own database.
     assert state["status"] == "Active"
     assert {player["username"]: player["score"] for player in state["players"]} == {"alex": 1, "sam": 0}
-    # Problem details live in the catalog, so they are missing and flagged.
+    # Problem details live in the catalog, so they are missing and flagged, while problem_count survives.
+    assert state["problem_count"] == 1
     assert state["problems"] == []
     assert state["problems_unavailable"] is True
     # Scoring needs the catalog's slugs, so this round of polling is skipped.

@@ -29,6 +29,7 @@ type Room = {
   status: string
   start_time: string | null
   end_time: string | null
+  problem_count: number
   players: Player[]
   problems: Problem[]
   problems_unavailable?: boolean
@@ -362,10 +363,12 @@ function RoomView({
       {room.status === 'Created' && !isHost && <p>Waiting for the host to start.</p>}
       {room.status === 'Inactive' && <p>This lobby expired before it started.</p>}
 
-      <h2>Problems</h2>
+      <h2>Problems ({room.problem_count})</h2>
       {room.problems_unavailable && (
         <p className="notice">
-          Problem details are unavailable right now. Scores update again when the catalog is back.
+          Problem details are unavailable right now ({room.problem_count}{' '}
+          {room.problem_count === 1 ? 'problem' : 'problems'} in this match). Scores update again
+          when the catalog is back.
         </p>
       )}
       <ul>
