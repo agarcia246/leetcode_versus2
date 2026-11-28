@@ -1,11 +1,11 @@
 from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
+
 from app.catalog_client import CatalogUnavailable
 from app.database import get_db
 from app.main import app
-from fastapi.testclient import TestClient
-
 from tests.factories import TWO_SUM, add_player, add_room, attach, seat
 
 NEW_ROOM = {

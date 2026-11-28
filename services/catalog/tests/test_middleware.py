@@ -1,10 +1,11 @@
 import logging
 
 import pytest
+from fastapi.testclient import TestClient
+
 from app.config import CORS_ORIGINS
 from app.database import get_db
 from app.main import app
-from fastapi.testclient import TestClient
 
 UI_ORIGIN = CORS_ORIGINS[0]  # http://localhost:8080 unless CORS_ORIGINS is set
 OTHER_ORIGIN = "https://evil.example.com"

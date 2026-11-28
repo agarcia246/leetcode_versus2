@@ -1,0 +1,153 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  push:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [catalog, matches]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/${{ matrix.service }}
+          push: true
+          provenance: false # Azure Container Apps cannot pull OCI provenance attestations
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: ghcr.io/agarcia246/leetcode-${{ matrix.service }}:${{ github.sha }}
+
+  deploy:
+    needs: push
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy services to Container Apps
+        id: deploy-services
+        env:
+          PREFIX: ${{ vars.PREFIX }}
+          RG: ${{ vars.RESOURCE_GROUP }}
+          UI_STORAGE: ${{ vars.UI_STORAGE }}
+          SQL_SERVER: ${{ vars.SQL_SERVER }}
+          CATALOG_PW: ${{ secrets.CATALOG_DB_PASSWORD }}
+          MATCHES_PW: ${{ secrets.MATCHES_DB_PASSWORD }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          ORIGIN=$(az storage account show -n "$UI_STORAGE" -g "$RG" --query primaryEndpoints.web -o tsv | sed 's:/*$::')
+          CATALOG_FQDN=$(az containerapp show -n "${PREFIX}-catalog" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+          MATCHES_FQDN=$(az containerapp show -n "${PREFIX}-matches" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+
+          enc() {
+            python3 -c 'import sys, urllib.parse; print(urllib.parse.quote_plus(sys.argv[1]))' "$1"
+          }
+
+          CATALOG_DB_URL="mssql+pymssql://catalog_app:$(enc "$CATALOG_PW")@${SQL_SERVER}.database.windows.net:1433/${PREFIX}-catalog-db"
+          MATCHES_DB_URL="mssql+pymssql://matches_app:$(enc "$MATCHES_PW")@${SQL_SERVER}.database.windows.net:1433/${PREFIX}-matches-db"
+
+          az containerapp secret set -n "${PREFIX}-catalog" -g "$RG" \
+            --secrets "db-url=${CATALOG_DB_URL}" --output none
+          az containerapp update -n "${PREFIX}-catalog" -g "$RG" \
+            --image "ghcr.io/agarcia246/leetcode-catalog:${SHA}" \
+            --set-env-vars \
+              "DATABASE_URL=secretref:db-url" \
+              "CORS_ORIGINS=${ORIGIN}" \
+              "GIT_SHA=${SHA}" \
+            --output none
+
+          az containerapp secret set -n "${PREFIX}-matches" -g "$RG" \
+            --secrets "db-url=${MATCHES_DB_URL}" --output none
+          az containerapp update -n "${PREFIX}-matches" -g "$RG" \
+            --image "ghcr.io/agarcia246/leetcode-matches:${SHA}" \
+            --set-env-vars \
+              "DATABASE_URL=secretref:db-url" \
+              "CATALOG_URL=https://${CATALOG_FQDN}" \
+              "CATALOG_TIMEOUT_S=20" \
+              "CORS_ORIGINS=${ORIGIN}" \
+              "GIT_SHA=${SHA}" \
+            --output none
+
+          echo "catalog_fqdn=${CATALOG_FQDN}" >> "$GITHUB_OUTPUT"
+          echo "matches_fqdn=${MATCHES_FQDN}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and upload UI to Azure Storage static website
+        env:
+          UI_STORAGE: ${{ vars.UI_STORAGE }}
+          CATALOG_FQDN: ${{ steps.deploy-services.outputs.catalog_fqdn }}
+          MATCHES_FQDN: ${{ steps.deploy-services.outputs.matches_fqdn }}
+        run: |
+          set -euo pipefail
+          cd ui
+          npm ci
+          npm run build
+          cat > dist/config.js <<EOF
+          window.APP_CONFIG = {
+            CATALOG_URL: "https://${CATALOG_FQDN}",
+            MATCHES_URL: "https://${MATCHES_FQDN}",
+          };
+          EOF
+          az storage blob upload-batch \
+            --account-name "$UI_STORAGE" \
+            --auth-mode key \
+            -d '$web' \
+            -s dist \
+            --overwrite \
+            --output none
+
+      - name: Wait for /health on both services
+        env:
+          CATALOG_FQDN: ${{ steps.deploy-services.outputs.catalog_fqdn }}
+          MATCHES_FQDN: ${{ steps.deploy-services.outputs.matches_fqdn }}
+        run: |
+          set -euo pipefail
+          for name in catalog matches; do
+            if [ "$name" = "catalog" ]; then
+              url="https://${CATALOG_FQDN}/health"
+            else
+              url="https://${MATCHES_FQDN}/health"
+            fi
+            echo "Checking ${url}..."
+            ok=0
+            for i in $(seq 1 30); do
+              if curl -fsS --max-time 20 "$url"; then
+                echo ""
+                echo "${name} is healthy"
+                ok=1
+                break
+              fi
+              echo "Attempt ${i}/30 for ${name} not ready yet; sleeping 10s..."
+              sleep 10
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "${name} failed health check"
+              exit 1
+            fi
+          done

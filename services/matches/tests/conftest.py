@@ -2,12 +2,13 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
-import app.models  # noqa: F401
 import pytest
-from app.database import Base
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+
+import app.models  # noqa: F401
+from app.database import Base
 
 url = os.environ["DATABASE_URL"]
 if url.startswith("mssql"):
