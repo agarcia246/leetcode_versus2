@@ -1,114 +1,182 @@
-# LeetCode Versus
+# LeetCode Versus — Assignment 2
 
-Github URL: https://github.com/agarcia246/leetcode_versus
-## 1. What the app is
+Live site: https://agarciaieu2024ui.z43.web.core.windows.net
 
-LeetCode Versus is a timed match for people to compete in leetcode challenges. One player creates a room, picks a duration, a difficulty, one topic, and how many problems. The app checks that the LeetCode username exists, pulls free problems for that filter, and issues a 6-letter room code. Once a second player joins with the code, The host starts the match. Both solve on leetcode.com. Every few seconds the server reads each player's public recent submissions, keeps the ones that fall inside the match window and match the room's problems, and adds one point for a new accepted solve. When the clock ends, the higher score wins. A tie at the top is a shared win. A score of zero is a loss.
+Deployed commit: `e0911c57b9cd20d4611bf8c3ce0c4bdc05a6f01b`
 
-## 2. SDLC
+## 1. Before and after
 
-I used an iterative, incremental model. Each day from 28 September to 3 October added one slice of the product, and the next day started from what was already in the repo. That fits this assignment: the app is small, the two domains only became clear once the schema existed, and the written record (ADR entries, commits) is supposed to show decisions as they were made. A locked specification on day one would have guessed the scoring rules before `record_match_submissions` existed.
-
-SMART goals I was working toward, deadline 4 October 2026:
-
-| | Goal |
-|---|---|
-| Specific | Two players can create a room, join with a code, start a timed match, and get a winner from public LeetCode accepts. |
-| Measurable | Both domains read and write SQLite. `app/domain/backend/services.py` is covered by pytest at 70% or better. History has at least 12 commits on at least 6 days. |
-| Achievable | One process, no in-app editor, no second account system. The page polls every 5 seconds. |
-| Relevant | The same app has to satisfy the single-container contract so Assignment 2 can deploy it unchanged. |
-| Time-bound | Done by 4 October 2026, 23:59. |
-
-What landed, by day. This is the 14 commits on the main line, not stash entries:
-
-| Day | Commits | What landed |
-|---|---|---|
-| 2026-09-28 | `52b3265` | Idea, first notes, database sketch |
-| 2026-09-29 | `666bf51`, `1cd62ec` | `app/schema.sql` and the topic join-table decision |
-| 2026-09-30 | `d5d8ca1` | Package layout under `app/` |
-| 2026-10-01 | `d4443e6` | SQLAlchemy models, router stubs, Vite app |
-| 2026-10-02 | `d5fc0d7` | A small edit to the assignment notes |
-| 2026-10-03 | `57c9a54` | Room creation |
-| 2026-10-04 | seven commits, `9b2f6a5` through `2d99463` | Services, API, the page, then tests |
-
-Where that matches the model: the schema was committed before the API, the package split was committed before the models, and room creation was a working slice on 3 October before the rest of the service file. ADR entry 1 is dated with the idea, entry 3 with the schema, entry 2 with the package layout. The product goals are met: one process, SQLite, two domains, and `python -m pytest --cov=app.domain.backend.services --cov-report=term-missing` reports 100% on that module.
-
-Where it does not: 2 October does not add a product slice. The commit message is "some changes" and the diff is the assignment notes. Testing was the last slice, on the deadline day, instead of a check after room creation. Seven of the fourteen commits are on 4 October, so half the history landed on one day. The services, the finished API, the page, and the tests were one long increment, which is the opposite of the one-slice-per-day pace of the first week.
-
-
-## 3. Architecture
-
-One process. FastAPI starts in `app/main.py`, creates tables from `app/schema.sql`, mounts the API under `/backend`, and serves `app/static` for the page and its assets.
+Assignment 1 was one process. FastAPI in `app/main.py` served the API and the built page, and every table lived in one SQLite file, `data/app.db`. The two domains were already named, but they shared that file and that process. ADR-2 put `room_problems` and `submissions` on the catalog side of a future split.
 
 ```mermaid
 flowchart LR
-    browser["Browser: React page in app/static"]
-    api["FastAPI process: app/main.py"]
-    match["Match logic: rooms, players, scores"]
-    catalog["Catalog logic: problems, topics, submissions"]
-    db["SQLite: data/app.db"]
-    lc["LeetCode GraphQL"]
-
-    browser -->|"/backend/filters, rooms, join, start"| api
-    api --> match
-    api --> catalog
-    match --> db
-    catalog --> db
-    catalog -->|"topics, problems, recent submissions"| lc
+    browser["Browser"]
+    api["One FastAPI process"]
+    db["SQLite data/app.db"]
+    lc["LeetCode"]
+    browser --> api
+    api --> db
+    api --> lc
 ```
 
-The page is not a second server in production. `frontend/leetcode_vs` is the source. `vite.config.ts` builds it into `app/static` with `base: '/static/'`. `GET /` returns `app/static/index.html`.
+Assignment 2 runs the two domains as two services. Catalog owns problems and topics. Matches owns rooms, players, and solves. Each has its own database and its own container. The page is no longer served by either API. It is a static site and calls both.
 
-Configuration is environment variables read in `app/config.py`: `HOST` (`0.0.0.0`), `PORT` (`8000`), `DATA_DIR` (`data`). No setup prompt runs at startup.
+```mermaid
+flowchart LR
+    browser["Browser: ui/"]
+    cat["catalog"]
+    mat["matches"]
+    cdb["catalog database"]
+    mdb["matches database"]
+    lc["LeetCode"]
+    browser -->|"GET /filters"| cat
+    browser -->|"rooms, join, start"| mat
+    mat -->|"POST /problems/pick, GET /problems"| cat
+    cat --> cdb
+    mat --> mdb
+    cat --> lc
+    mat --> lc
+```
 
-### Match domain
+The seam moved. Scoring reads `rooms`, `room_players`, `room_problems`, and `submissions` together, so those tables stayed in matches. Catalog never hears about a room. Matches stores catalog problem ids as plain integers, with no foreign key across databases. Two calls cross the seam, both from matches: `POST /problems/pick` when a room is created, and `GET /problems?ids=` when a room is shown. The page calls catalog only for `GET /filters`. ADR-6 records that choice. ADR-2 is marked superseded.
 
-Owns who is playing and whether the room is `Created`, `Active`, `Inactive`, or `Finished`.
+If catalog does not answer, creating a room fails with 503 before matches writes anything. Opening a room still returns the players and scores, with `problems` empty and `problems_unavailable` true. Section 5 shows that on the running stack.
 
-- `create_room` validates the settings, verifies the host on LeetCode, stores a `rooms` row and a `room_players` row, and asks the catalog for problems.
-- `join_room` adds another `room_players` row. A lobby that sits in `Created` longer than `duration_min` becomes `Inactive` in `expire_inactive_lobby`.
-- `start_room` only works for the host, only from `Created`, and only with at least two players. It sets `start_time` and `end_time`.
-- `assign_match_results` runs when the clock is up. Highest `score` wins. A tie at that score shares `Winner`. Everyone else, including a zero, is `Loser`.
+## 2. Deployment
 
-### Catalog domain
+```mermaid
+flowchart LR
+    git["GitHub main"]
+    gha["GitHub Actions CD"]
+    ghcr["ghcr.io/agarcia246"]
+    ui["agarciaieu2024ui"]
+    cat["agarcia-ieu2024-catalog"]
+    mat["agarcia-ieu2024-matches"]
+    sql["agarcia-ieu2024-sql2"]
+    git --> gha
+    gha --> ghcr
+    ghcr --> cat
+    ghcr --> mat
+    gha --> ui
+    cat --> sql
+    mat --> sql
+    ui -->|"browser calls both"| cat
+    ui --> mat
+```
 
-Owns which problems are in the match and which solves count.
+Everything is in `rg-agarcia-ieu2024`.
 
-- `list_match_filters` loads LeetCode topic tags into `topics`.
-- `add_problems_to_room` resolves the requested topic, fetches free questions of that difficulty, stores them with `upsert_problem`, and links a random sample through `room_problems`. If LeetCode fails, it falls back to problems already in SQLite (`local_problem_ids`).
-- `get_room` polls while the match is `Active`. `get_leetcode_player_submissions` reads `recentSubmissionList` and `recentAcSubmissionList`. `record_match_submissions` keeps attempts inside `start_time` and `end_time` whose slug is one of the room's problems. The first accepted solve of a problem adds 1 to `room_player.score`. A later wrong answer does not replace an accepted row.
+| Resource | Name | Role |
+|---|---|---|
+| Storage static website | `agarciaieu2024ui` | The page. `spaincentral`. |
+| Container Apps environment | `agarcia-ieu2024-env` | Both apps. `spaincentral`. |
+| Log Analytics workspace | `workspace-rgagarciaieu2024pXM6` | Created with the environment. Pay per GB. |
+| Container App | `agarcia-ieu2024-catalog` | 0.25 vCPU, 0.5 Gi, 0 to 1 replica. |
+| Container App | `agarcia-ieu2024-matches` | Same shape. Calls catalog over public HTTPS. |
+| SQL server | `agarcia-ieu2024-sql2` | `swedencentral`. |
+| SQL database | `agarcia-ieu2024-catalog-db` | Serverless GP Gen5, 0.5–1 vCore, 32 GB, pause at 60 min, free offer. |
+| SQL database | `agarcia-ieu2024-matches-db` | Same offer, separate database and login. |
+| Managed identity | `agarcia-ieu2024-github` | OIDC for CD. Contributor on this group only. |
 
-The seam is `room_problems` plus those two calls. The match code does not know how a LeetCode question is fetched. The catalog code does not decide who the host is.
+The public URL is the storage website: https://agarciaieu2024ui.z43.web.core.windows.net. Both apps have public ingress because the browser calls them. CORS is set in each service to that origin. CD is the only thing that changes images, env vars, secrets, and the files in `$web` after the initial setup. The commands for that setup are in `docs/README.md`.
 
-### What the browser does
+## 3. Databases after migration 002
 
-`frontend/leetcode_vs/src/App.tsx` keeps `username`, `playerId`, `roomCode`, and `hostId` in `localStorage` under the key `leetcode_vs`. Creating a room posts `host_username`, `duration`, `problem_count`, `difficulty`, and `topics`. Joining posts `username`. While a room is open, the page calls `GET /backend/rooms/{roomCode}` every 5 seconds. The host sees **Start match** only when `playerId` equals `hostId` and the status is `Created`.
+Catalog, from `services/catalog/migrations/001_init.sql`:
 
-## 4. Database
+```mermaid
+erDiagram
+    topics ||--o{ problem_topics : has
+    problems ||--o{ problem_topics : has
+    topics {
+        int id
+        string topic_name
+    }
+    problems {
+        int id
+        string title
+        string lc_id
+        string lc_url
+        string difficulty
+    }
+    problem_topics {
+        int id
+        int problem_id
+        int topic_id
+    }
+```
 
-`app/schema.sql` is what `init_db` runs. This is that schema, and it matches ADR entry 3.
+Matches, from `001_init.sql` plus `002_rooms_add_problem_count.sql`. `problem_id` on `room_problems` and `submissions` is a catalog id, not a foreign key.
 
-![Database schema](Research/Database.png)
+```mermaid
+erDiagram
+    players ||--o{ rooms : hosts
+    rooms ||--o{ room_players : has
+    players ||--o{ room_players : plays
+    rooms ||--o{ room_problems : deals
+    rooms ||--o{ submissions : records
+    players ||--o{ submissions : sends
+    rooms {
+        int id
+        string room_code
+        int host_id
+        string current_status
+        int duration_min
+        int problem_count
+        string creation_time
+    }
+    room_problems {
+        int id
+        int room_id
+        int problem_id
+        int display_order
+    }
+```
 
-`difficulty` is `Easy`, `Medium`, or `Hard`. Room status is `Created`, `Active`, `Inactive`, or `Finished`. Submission status is `Accepted`, `Wrong_Answer`, `Time_Limit`, or `Pending`. A player's result in a room is `Created`, `In_Progress`, `Winner`, or `Loser`. Timestamps are UTC ISO strings in `TEXT` columns. Foreign keys are on, including `ON DELETE CASCADE` from rooms and players onto the link tables.
+`002` adds `rooms.problem_count`. The column is `INT NOT NULL` with default 0, then an `UPDATE` sets it to the number of rows already in `room_problems` for that room. Old rows stay. The file is not edited after it is applied. A later change would be `003_....sql`.
 
-## 5. How a match moves
+## 4. Migration evidence on Azure
 
-1. The page loads `GET /backend/filters`. Topic names are stored in `topics`.
-2. The host submits the form. `create_room` writes `rooms`, `room_players`, `problems`, `problem_topics`, and `room_problems`. Status is `Created`.
-3. The other player posts to `/join`. Their LeetCode username is verified the same way.
-4. The host starts. Status becomes `Active`, and each `room_players.result` becomes `In_Progress`.
-5. Each poll of `get_room` may insert `submissions` and bump `score`.
-6. After `end_time`, status becomes `Finished` and `assign_match_results` sets `Winner` or `Loser`.
+Three rooms were created through the live site on 28 November while only `001_init.sql` was applied. Pull request [#8](https://github.com/agarcia246/leetcode_versus2/pull/8) was merged at 19:47 UTC. CD run [46182974131](https://github.com/agarcia246/leetcode_versus2/actions/runs/46182974131) succeeded and deployed `e0911c57`.
 
-A lobby that nobody starts becomes `Inactive` once `duration_min` has passed since `creation_time`. Joining or starting an inactive room is rejected.
+The matches container logged:
 
-## 6. What I left out
+```text
+2026-11-28 19:50:03,769 INFO app.migrations applied migration 002_rooms_add_problem_count.sql
+```
 
-There is no account system and no editor. The score depends on a public LeetCode username, so a second password would not decide who solved the problem. Code runs on LeetCode, not here. The page polls. It does not hold a WebSocket. ADR entry 5 is that decision.
+Before the merge, `schema_migrations` contained only `001_init.sql` (applied 19:28:49 UTC). The rooms were DWIYPL, CEJGGL, and GXRYTW, status `Created`, with 2, 3, and 4 rows in `room_problems`. There was no `problem_count` column.
 
-`python -m pytest --cov=app.domain.backend.services --cov-report=term-missing` covers that module at 100%. The tests call the match and scoring functions and mock LeetCode. ADR entry 4 is that decision.
+After the deploy, queried again on 29 November, the same three ids, codes, hosts, durations, and creation times are still there. `schema_migrations` also has `002_rooms_add_problem_count.sql` at 19:50:03 UTC. `problem_count` is 2, 3, and 4. Status is now `Inactive` because each lobby sat longer than its duration without being started. That is the lobby rule, not a dropped row.
+
+![Rooms before and after migration 002](evidence/migration-002-evidence.png)
+
+## 5. Partial failure
+
+Local compose, http://localhost:8080.
+
+With catalog stopped, creating a room shows the 503 from matches:
+
+![Create room while catalog is stopped](evidence/catalog-down-create-error.png)
+
+The same outage does not wipe a room that already exists. Room RNPMJT still shows both players and their scores. Problem titles are missing, and the page says so. Matches skips LeetCode polling on that round because it needs catalog's slugs.
+
+![Room view while catalog is stopped](evidence/catalog-down-room-view.png)
+
+With matches stopped and catalog running, `GET /filters` still returns the topic list. The form shows Easy and Array. Matches on port 8002 does not answer.
+
+![Filters while matches is stopped](evidence/matches-down-filters.png)
+
+## 6. Pipeline
+
+CD on `main` runs CI on the same SHA, pushes the two images tagged with that SHA, deploys them, uploads the page, and waits for `/health`.
+
+The failed run that was fixed is [46181008379](https://github.com/agarcia246/leetcode_versus2/actions/runs/46181008379). Attempt 1 died in `azure/login` with `AADSTS700213`. The federated credential was the name form `repo:agarcia246/leetcode_versus2:ref:refs/heads/main`. GitHub sent the numeric form `repo:agarcia246@57685766/leetcode_versus2@1460505550:ref:refs/heads/main`. A second credential was added for that subject and the deploy job was re-run. The later jobs passed, and both `/health` checks returned 200.
+
+The migration deploy above is the successful run on `main` after that: [46182974131](https://github.com/agarcia246/leetcode_versus2/actions/runs/46182974131).
+
+CI never connects to the Azure SQL databases. Tests run against a SQL Server container that the workflow starts and throws away. Live LeetCode calls, browser end-to-end tests, and the Azure resource creation itself are outside that gate. ADR-9 says why.
 
 ## 7. AI disclosure
 
-I acknowledge the use of Nebula One and Cursor to draft and check this project. Nebula One, at `https://nebulaone.ie.edu/chat/projects/1637cac5-53e3-4702-8bca-88e34df392bb`, was where I asked questions while designing the schema and the API. Cursor was what I used on the later commits, including fixing `app/domain/backend/services.py` (`1a77ba4`), finishing the router, building the page (`c0d8a5c`), and writing the tests (`2d99463`). The prompts used include "explain to me where I should write my code for my database and how i should set up the database", "where should I store the id of the admin of the room", "fix issues in services.py", "finish the router.py", the 4 October request to fetch LeetCode problems and check usernames, "build me the fronted in the frontend src file. keep it simple", "make the frontend actually usable", and "fix these issues". The output of these prompts was used to put the schema in `app/schema.sql`, store the host on `rooms.host_id`, implement `create_room`, `get_room`, and `record_match_submissions`, serve the React page from `app/static`, and add the pytest suite. The row-by-row log is `AI_USAGE.md`. The exact wording of the Nebula questions was not exported from that project.
+I acknowledge the use of Nebula One, Claude Code, and Cursor to plan, draft, and check this project. The row-by-row log is `docs/AI_USAGE.md`.

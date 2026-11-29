@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Migration 002 evidence</title>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 32px; color: #111; background: #fff; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    h2 { font-size: 16px; margin-top: 28px; }
+    p, code { font-size: 14px; }
+    .meta { color: #333; }
+    pre { background: #f4f4f4; padding: 12px 14px; border: 1px solid #ddd; font-size: 13px; }
+    table { border-collapse: collapse; margin: 8px 0 16px; font-size: 13px; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+    th { background: #f6f6f6; }
+    .note { max-width: 820px; }
+  </style>
+</head>
+<body>
+  <h1>matches database — before and after 002_rooms_add_problem_count.sql</h1>
+  <p class="meta">Server <code>agarcia-ieu2024-sql2</code>, database <code>agarcia-ieu2024-matches-db</code>. CD run <code>46182974131</code>, merge commit <code>e0911c57b9cd20d4611bf8c3ce0c4bdc05a6f01b</code>.</p>
+
+  <h2>Startup log (agarcia-ieu2024-matches, 2026-11-28 19:50:03 UTC)</h2>
+  <pre>2026-11-28 19:50:03,769 INFO app.migrations applied migration 002_rooms_add_problem_count.sql</pre>
+
+  <h2>Before — queried 2026-11-28 19:32 UTC, before the merge</h2>
+  <p><code>SELECT version, applied_at FROM schema_migrations ORDER BY version;</code></p>
+  <table>
+    <tr><th>version</th><th>applied_at</th></tr>
+    <tr><td>001_init.sql</td><td>2026-11-28 19:28:49.018776</td></tr>
+  </table>
+  <p><code>SELECT id, room_code, host_id, current_status, duration_min, creation_time FROM rooms ORDER BY id;</code></p>
+  <table>
+    <tr><th>id</th><th>room_code</th><th>host_id</th><th>current_status</th><th>duration_min</th><th>creation_time</th></tr>
+    <tr><td>1</td><td>DWIYPL</td><td>1</td><td>Created</td><td>30</td><td>2026-11-28T19:30:52.104118+00:00</td></tr>
+    <tr><td>2</td><td>CEJGGL</td><td>2</td><td>Created</td><td>45</td><td>2026-11-28T19:31:48.255776+00:00</td></tr>
+    <tr><td>3</td><td>GXRYTW</td><td>1</td><td>Created</td><td>60</td><td>2026-11-28T19:32:10.151061+00:00</td></tr>
+  </table>
+  <p><code>SELECT room_id, COUNT(*) AS dealt_problems FROM room_problems GROUP BY room_id ORDER BY room_id;</code></p>
+  <table>
+    <tr><th>room_id</th><th>dealt_problems</th></tr>
+    <tr><td>1</td><td>2</td></tr>
+    <tr><td>2</td><td>3</td></tr>
+    <tr><td>3</td><td>4</td></tr>
+  </table>
+
+  <h2>After — queried 2026-11-29</h2>
+  <p><code>SELECT version, CONVERT(varchar(30), applied_at, 121) AS applied_at FROM schema_migrations ORDER BY version;</code></p>
+  <table>
+    <tr><th>version</th><th>applied_at</th></tr>
+    <tr><td>001_init.sql</td><td>2026-11-28 19:28:49.0187762</td></tr>
+    <tr><td>002_rooms_add_problem_count.sql</td><td>2026-11-28 19:50:03.5600811</td></tr>
+  </table>
+  <p><code>SELECT id, room_code, host_id, current_status, duration_min, problem_count, creation_time FROM rooms ORDER BY id;</code></p>
+  <table>
+    <tr><th>id</th><th>room_code</th><th>host_id</th><th>current_status</th><th>duration_min</th><th>problem_count</th><th>creation_time</th></tr>
+    <tr><td>1</td><td>DWIYPL</td><td>1</td><td>Inactive</td><td>30</td><td>2</td><td>2026-11-28T19:30:52.104118+00:00</td></tr>
+    <tr><td>2</td><td>CEJGGL</td><td>2</td><td>Inactive</td><td>45</td><td>3</td><td>2026-11-28T19:31:48.255776+00:00</td></tr>
+    <tr><td>3</td><td>GXRYTW</td><td>1</td><td>Inactive</td><td>60</td><td>4</td><td>2026-11-28T19:32:10.151061+00:00</td></tr>
+  </table>
+  <p class="note">The three rooms are the same rows. <code>problem_count</code> was backfilled to 2, 3, and 4, matching <code>room_problems</code>. Status is <code>Inactive</code> because each unstarted lobby outlived its duration. That is lobby expiry, not a dropped row.</p>
+</body>
+</html>
